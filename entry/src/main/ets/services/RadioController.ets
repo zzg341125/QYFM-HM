@@ -26,7 +26,7 @@ import {
   shouldPauseAfterAudioInterruption,
   shouldRecoverFromBufferStall
 } from '../utils/PlaybackRecovery';
-import { migrateLegacyStreamUrl } from '../utils/StreamUrlRepair';
+import { isLegacyHuijiStreamUrl, migrateLegacyStreamUrl } from '../utils/StreamUrlRepair';
 import { buildDecoderAttemptOrder, DecoderEngine } from '../utils/DecoderSelection';
 import { isHlsPlaylistUrl } from '../utils/HlsPlaylist';
 import { sleepTimerAfterStationSwitch } from '../utils/TimeSettings';
@@ -52,7 +52,7 @@ export interface RadioSnapshot {
 export type RadioStateListener = (snapshot: RadioSnapshot) => void;
 
 const SESSION_TAG: string = 'QYFM_NATIVE_SESSION';
-const LIVE_USER_AGENT: string = 'QYFM-HarmonyOS/1.0.49 (AVPlayer)';
+const LIVE_USER_AGENT: string = 'QYFM-HarmonyOS/1.0.50 (AVPlayer)';
 
 export class RadioController {
   private static instance: RadioController | undefined = undefined;
@@ -483,7 +483,7 @@ export class RadioController {
   }
 
   private migrateLegacyStation(station: Station): Station {
-    const lines: StreamLine[] | undefined = station.streamLines?.map((line: StreamLine): StreamLine => {
+    let lines: StreamLine[] | undefined = station.streamLines?.map((line: StreamLine): StreamLine => {
       return {
         id: line.id,
         name: line.name,
@@ -492,10 +492,23 @@ export class RadioController {
         isStable: line.isStable
       };
     });
+    const originalUrl = station.streamUrl.trim();
+    if (isLegacyHuijiStreamUrl(originalUrl)) {
+      lines = lines ?? [];
+      if (!lines.some((line: StreamLine): boolean => line.url === originalUrl)) {
+        lines.push({
+          id: 'huiji-mp3-fallback',
+          name: 'MP3 兼容线路',
+          url: originalUrl,
+          priority: 99,
+          isStable: false
+        });
+      }
+    }
     return {
       id: station.id,
       name: station.name,
-      streamUrl: migrateLegacyStreamUrl(station.streamUrl),
+      streamUrl: migrateLegacyStreamUrl(originalUrl),
       streamLines: lines,
       activeLineIndex: station.activeLineIndex ?? 0,
       iconUrl: station.iconUrl,

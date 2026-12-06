@@ -1,5 +1,13 @@
+export function isLegacyHuijiStreamUrl(url: string): boolean {
+  return /^https?:\/\/lhttp(?:-hw)?\.(?:qingting\.fm|qtfm\.cn)\/live\/4804\/64k\.mp3(?:[/?#].*)?$/i
+    .test(url.trim());
+}
+
 export function migrateLegacyStreamUrl(url: string): string {
   const trimmed = url.trim();
+  if (isLegacyHuijiStreamUrl(trimmed)) {
+    return 'https://live.xmcdn.com/live/966/64.m3u8';
+  }
   if (/^https?:\/\/live\.cztv\.cc:85\/live\/xwgb\.m3u8(?:[/?#].*)?$/i.test(trimmed)) {
     return 'https://live.ximalaya.com/radio-first-page-app/live/154/64.m3u8';
   }

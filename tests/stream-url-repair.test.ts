@@ -24,6 +24,17 @@ test('keeps B3 on its continuous MP3 stream for Icecast cleanup', () => {
   );
 });
 
+test('uses the cleaner AAC HLS transport for Huiji Music Radio', () => {
+  assert.equal(
+    migrateLegacyStreamUrl('http://lhttp.qingting.fm/live/4804/64k.mp3'),
+    'https://live.xmcdn.com/live/966/64.m3u8'
+  );
+  assert.equal(
+    migrateLegacyStreamUrl('https://lhttp.qtfm.cn/live/4804/64k.mp3?app_id=web'),
+    'https://live.xmcdn.com/live/966/64.m3u8'
+  );
+});
+
 test('migrates the retired NER host to its current official HLS entry', () => {
   assert.equal(
     migrateLegacyStreamUrl('https://cast.ner.gov.tw/1'),
