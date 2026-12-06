@@ -16,11 +16,16 @@ import {
   parseHttpRedirectLocation
 } from '../utils/IcyMetadata';
 import { resolveHlsUrl } from '../utils/HlsPlaylist';
-import { liveReconnectDelayMs } from '../utils/PlaybackRecovery';
+import {
+  liveReconnectDelayMs,
+  shouldReconnectSilentLiveStream
+} from '../utils/PlaybackRecovery';
 
 const PREPARE_TIMEOUT_MS: number = 4000;
 const PLAYBACK_POLL_MS: number = 20;
 const MAX_HEADER_BYTES: number = 64 * 1024;
+const LIVENESS_CHECK_INTERVAL_MS: number = 250;
+const LIVE_DATA_TIMEOUT_MS: number = 3000;
 
 export type AudioChunkSink = (chunk: Uint8Array) => void;
 
@@ -74,6 +79,8 @@ export class IcecastStreamRelay {
   private reconnecting: boolean = false;
   private reconnectAttempt: number = 0;
   private reconnectTimer: number = -1;
+  private livenessTimer: number = -1;
+  private lastInputAt: number = 0;
 
   private readonly socketMessageListener = (info: socket.SocketMessageInfo): void => {
     this.handleSocketMessage(info.message);
@@ -200,6 +207,7 @@ export class IcecastStreamRelay {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = -1;
     }
+    this.clearLivenessTimer();
     try {
       this.request?.off('headersReceive');
       this.request?.off('dataReceive');
@@ -296,7 +304,7 @@ export class IcecastStreamRelay {
   private buildRequest(endpoint: HttpEndpoint): string {
     return `GET ${endpoint.path} HTTP/1.1\r\n` +
       `Host: ${endpoint.hostHeader}\r\n` +
-      'User-Agent: QYFM-HarmonyOS/1.0.47 (AVPlayer)\r\n' +
+      'User-Agent: QYFM-HarmonyOS/1.0.49 (AVPlayer)\r\n' +
       'Accept: */*\r\n' +
       'Icy-MetaData: 1\r\n' +
       'Connection: keep-alive\r\n\r\n';
@@ -318,6 +326,7 @@ export class IcecastStreamRelay {
       pending.forEach((chunk: ArrayBuffer) => {
         this.appendDecodedAudio(new Uint8Array(chunk));
       });
+      this.markLiveData();
     });
     request.on('dataReceive', (chunk: ArrayBuffer): void => {
       if (this.destroyed) {
@@ -327,13 +336,14 @@ export class IcecastStreamRelay {
         this.pendingInput.push(chunk);
         return;
       }
+      this.markLiveData();
       this.appendDecodedAudio(new Uint8Array(chunk));
     });
     request.on('dataEnd', (): void => {
       this.handleConnectionEnded('HTTP 数据流已结束');
     });
     const headers: Record<string, string> = {
-      'User-Agent': 'QYFM-HarmonyOS/1.0.47 (AVPlayer)',
+      'User-Agent': 'QYFM-HarmonyOS/1.0.49 (AVPlayer)',
       'Icy-MetaData': '1',
       'Accept': '*/*'
     };
@@ -388,6 +398,7 @@ export class IcecastStreamRelay {
     if (data.length === 0) {
       return;
     }
+    this.markLiveData();
     this.appendDecodedAudio(data);
     if (this.frameDecoder.isEnded()) {
       this.ended = true;
@@ -399,11 +410,46 @@ export class IcecastStreamRelay {
     this.frameDecoder.configure(chunked, this.icyMetaint);
   }
 
+  private markLiveData(): void {
+    if (this.destroyed) {
+      return;
+    }
+    this.lastInputAt = Date.now();
+    this.startLivenessWatchdog();
+  }
+
+  private startLivenessWatchdog(): void {
+    if (this.livenessTimer >= 0 || this.destroyed) {
+      return;
+    }
+    this.livenessTimer = setInterval((): void => {
+      const active = this.headerKnown && !this.reconnecting &&
+        !this.ended && !this.failed;
+      if (shouldReconnectSilentLiveStream(
+        active,
+        this.lastInputAt,
+        Date.now(),
+        LIVE_DATA_TIMEOUT_MS
+      )) {
+        this.handleConnectionEnded('超过 3 秒未收到音频数据');
+      }
+    }, LIVENESS_CHECK_INTERVAL_MS);
+  }
+
+  private clearLivenessTimer(): void {
+    if (this.livenessTimer >= 0) {
+      clearInterval(this.livenessTimer);
+      this.livenessTimer = -1;
+    }
+  }
+
   private followRedirect(location: string): void {
     if (this.redirectCount >= 5 || this.destroyed) {
       this.failed = true;
       return;
     }
+    this.clearLivenessTimer();
+    this.lastInputAt = 0;
     this.redirectCount++;
     const targetUrl = resolveHlsUrl(this.sourceUrl, location);
     this.sourceUrl = targetUrl;
@@ -475,6 +521,7 @@ export class IcecastStreamRelay {
     if (this.destroyed || this.reconnecting || this.reconnectTimer >= 0) {
       return;
     }
+    this.clearLivenessTimer();
     this.reconnecting = true;
     this.ended = true;
     const delay = liveReconnectDelayMs(this.reconnectAttempt);
@@ -488,10 +535,12 @@ export class IcecastStreamRelay {
   }
 
   private async reconnectLiveStream(): Promise<void> {
-    if (this.destroyed || this.dataSink === undefined) {
+    if (this.destroyed) {
       return;
     }
     this.reconnecting = true;
+    this.clearLivenessTimer();
+    this.lastInputAt = 0;
     await this.closeSocketsForRedirect();
     this.headerKnown = false;
     this.icyMetaint = 0;

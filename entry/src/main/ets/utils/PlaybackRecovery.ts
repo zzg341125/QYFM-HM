@@ -206,3 +206,12 @@ export function shouldRecoverFromBufferStall(
 export function liveReconnectDelayMs(attempt: number): number {
   return Math.min(4000, 500 * Math.pow(2, Math.max(0, attempt)));
 }
+
+export function shouldReconnectSilentLiveStream(
+  active: boolean,
+  lastDataAt: number,
+  now: number,
+  timeoutMilliseconds: number
+): boolean {
+  return active && lastDataAt > 0 && now - lastDataAt >= timeoutMilliseconds;
+}

@@ -6,8 +6,9 @@ import {
   selectPrimaryDecoderEngine
 } from '../entry/src/main/ets/utils/DecoderSelection.ts';
 
-test('uses the native decoder for ordinary progressive and HLS radio', () => {
-  assert.equal(selectPrimaryDecoderEngine('http://lhttp.qingting.fm/live/4915/64k.mp3'), 'native');
+test('uses FFmpeg for Qingting transport and native for ordinary radio', () => {
+  assert.equal(selectPrimaryDecoderEngine('http://lhttp.qingting.fm/live/4915/64k.mp3'), 'ffmpeg');
+  assert.equal(selectPrimaryDecoderEngine('http://lhttp.qtfm.cn/live/4915/64k.mp3'), 'ffmpeg');
   assert.equal(selectPrimaryDecoderEngine('http://radiolive.nz936.com:8443/fm994'), 'native');
   assert.equal(selectPrimaryDecoderEngine('http://stream.ginnet.cloud/live/fm/playlist.m3u8'), 'native');
 });
@@ -43,7 +44,7 @@ test('falls back to FFmpeg after a native decoder failure only for supported aud
 test('tries the opposite decoder once on the same line', () => {
   assert.deepEqual(
     buildDecoderAttemptOrder('http://lhttp.qingting.fm/live/4915/64k.mp3', true),
-    ['native', 'ffmpeg']
+    ['ffmpeg', 'native']
   );
   assert.deepEqual(
     buildDecoderAttemptOrder('https://wowza1.ner.gov.tw/TPFM/1/playlist.m3u8', true),

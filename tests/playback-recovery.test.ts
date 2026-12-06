@@ -13,6 +13,7 @@ import {
   shouldResumeStoppedBluetooth,
   shouldResumeAfterForeground,
   shouldRecoverFromBufferStall,
+  shouldReconnectSilentLiveStream,
   liveReconnectDelayMs
 } from '../entry/src/main/ets/utils/PlaybackRecovery.ts';
 
@@ -182,4 +183,10 @@ test('uses bounded exponential backoff for dropped live connections', () => {
   assert.equal(liveReconnectDelayMs(1), 1000);
   assert.equal(liveReconnectDelayMs(2), 2000);
   assert.equal(liveReconnectDelayMs(8), 4000);
+});
+
+test('reconnects a live connection that stays open without audio data', () => {
+  assert.equal(shouldReconnectSilentLiveStream(true, 1000, 2500, 1500), true);
+  assert.equal(shouldReconnectSilentLiveStream(false, 1000, 2500, 1500), false);
+  assert.equal(shouldReconnectSilentLiveStream(true, 1000, 2499, 1500), false);
 });
