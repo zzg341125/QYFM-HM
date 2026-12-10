@@ -165,7 +165,7 @@ export function buildOfficialStreamUrls(
   fallbackUrl: string
 ): string[] {
   const urls: string[] = [];
-  [highUrl ?? '', lowUrl ?? '', hlsUrl ?? '', fallbackUrl].forEach((url: string) => {
+  [hlsUrl ?? '', highUrl ?? '', lowUrl ?? '', fallbackUrl].forEach((url: string) => {
     const trimmed = url.trim();
     if (trimmed.length > 0 && !urls.includes(trimmed)) {
       urls.push(trimmed);

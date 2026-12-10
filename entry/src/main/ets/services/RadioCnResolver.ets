@@ -83,13 +83,13 @@ export class RadioCnResolver {
       }
       const urls = buildOfficialStreamUrls(highUrl, lowUrl, hlsUrl, station.streamUrl);
       const lines: StreamLine[] = urls.map((url: string, index: number): StreamLine => {
-        const names: string[] = ['官方高品质', '官方兼容线', '官方 HLS', '原播放地址'];
+        const names: string[] = ['官方 HLS', '官方高品质', '官方兼容线', '原播放地址'];
         return {
           id: index === 0 ? `radio-cn-${matched.contentId}` : `radio-cn-line-${index + 1}`,
           name: names[Math.min(index, names.length - 1)],
           url: url,
           priority: index + 1,
-          isStable: index < 3
+          isStable: index === 0
         };
       });
       return {

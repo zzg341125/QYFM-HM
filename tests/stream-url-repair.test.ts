@@ -16,14 +16,14 @@ test('migrates retired NZ 936 stream hosts without changing the channel path', (
   );
 });
 
-test('keeps B3 on its continuous MP3 stream for Icecast cleanup', () => {
+test('moves B3 and all Qingting MP3 stations to AAC HLS', () => {
   assert.equal(
     migrateLegacyStreamUrl('http://lhttp.qingting.fm/live/4915/64k.mp3'),
-    'http://lhttp.qingting.fm/live/4915/64k.mp3'
+    'https://ls-hw.qtfm.cn/live/4915/64k.m3u8?format=aac'
   );
   assert.equal(
     migrateLegacyStreamUrl('https://lhttp.qtfm.cn/live/4915/64k.mp3?app_id=web'),
-    'http://lhttp.qtfm.cn/live/4915/64k.mp3?app_id=web'
+    'https://ls-hw.qtfm.cn/live/4915/64k.m3u8?format=aac'
   );
 });
 
@@ -103,18 +103,25 @@ test('moves regional Revma links to the stable HTTP routing host', () => {
   );
 });
 
-test('uses the generic HTTP transport for Qingting MP3 streams', () => {
+test('uses AAC HLS for all Qingting hosts and station IDs', () => {
   assert.equal(
     migrateLegacyStreamUrl('https://lhttp.qtfm.cn/live/20500149/64k.mp3'),
-    'http://lhttp.qtfm.cn/live/20500149/64k.mp3'
+    'https://ls-hw.qtfm.cn/live/20500149/64k.m3u8?format=aac'
   );
   assert.equal(
     migrateLegacyStreamUrl('https://lhttp-hw.qtfm.cn/live/1949/64k.mp3'),
-    'http://lhttp-hw.qtfm.cn/live/1949/64k.mp3'
+    'https://ls-hw.qtfm.cn/live/1949/64k.m3u8?format=aac'
   );
   assert.equal(
     migrateLegacyStreamUrl('https://lhttp.qingting.fm/live/4919/64k.mp3'),
-    'http://lhttp.qingting.fm/live/4919/64k.mp3'
+    'https://ls-hw.qtfm.cn/live/4919/64k.m3u8?format=aac'
+  );
+});
+
+test('moves SomaFM Groove Salad from MP3 to its verified AAC endpoint', () => {
+  assert.equal(
+    migrateLegacyStreamUrl('https://ice6.somafm.com/groovesalad-128-mp3'),
+    'https://ice6.somafm.com/groovesalad-128-aac'
   );
 });
 

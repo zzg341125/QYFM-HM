@@ -53,7 +53,7 @@ test('keeps the official stream first and the imported public URL as fallback', 
   );
 });
 
-test('retains all official stream variants before the imported public URL', () => {
+test('prefers the official HLS variant before MP3 fallbacks', () => {
   assert.deepEqual(
     buildOfficialStreamUrls(
       'https://official.example/high.mp3',
@@ -62,9 +62,9 @@ test('retains all official stream variants before the imported public URL', () =
       'https://old.example/live.m3u8'
     ),
     [
+      'https://official.example/live.m3u8',
       'https://official.example/high.mp3',
       'https://official.example/low.mp3',
-      'https://official.example/live.m3u8',
       'https://old.example/live.m3u8'
     ]
   );

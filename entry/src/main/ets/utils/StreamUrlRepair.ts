@@ -10,12 +10,15 @@ export function toQingtingAacHlsUrl(url: string): string | undefined {
 
 export function migrateLegacyStreamUrl(url: string): string {
   const trimmed = url.trim();
+  const qingtingAac = toQingtingAacHlsUrl(trimmed);
+  if (qingtingAac !== undefined) {
+    return qingtingAac;
+  }
   if (/^https?:\/\/live\.cztv\.cc:85\/live\/xwgb\.m3u8(?:[/?#].*)?$/i.test(trimmed)) {
     return 'https://live.ximalaya.com/radio-first-page-app/live/154/64.m3u8';
   }
-  if (/^https:\/\/lhttp(?:-hw)?\.qtfm\.cn\//i.test(trimmed) ||
-    /^https:\/\/lhttp\.qingting\.fm\//i.test(trimmed)) {
-    return trimmed.replace(/^https:\/\//i, 'http://');
+  if (/^https?:\/\/ice6\.somafm\.com\/groovesalad-128-mp3(?:[/?#].*)?$/i.test(trimmed)) {
+    return 'https://ice6.somafm.com/groovesalad-128-aac';
   }
   if (/^https?:\/\/radio\.936\.nz:8443\//i.test(trimmed)) {
     return trimmed.replace(

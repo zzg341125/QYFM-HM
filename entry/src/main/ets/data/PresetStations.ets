@@ -14,7 +14,7 @@ export const PRESET_STATIONS: Station[] = [
   {
     id: 'preset-gd-music',
     name: '广东音乐之声',
-    streamUrl: 'https://lhttp.qtfm.cn/live/1260/64k.mp3',
+    streamUrl: 'https://ls-hw.qtfm.cn/live/1260/64k.m3u8?format=aac',
     iconUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300',
     tags: '流行前线, 粤语流行, 音乐之声',
     country: '中国',
@@ -34,7 +34,7 @@ export const PRESET_STATIONS: Station[] = [
   {
     id: 'preset-sz-feiyang971',
     name: '深圳飞扬971 音乐调频',
-    streamUrl: 'http://lhttp.qingting.fm/live/5022308/64k.mp3',
+    streamUrl: 'https://ls-hw.qtfm.cn/live/5022308/64k.m3u8?format=aac',
     iconUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300',
     tags: '深圳飞扬, 青春流行, 鹏城之声',
     country: '中国',
@@ -94,7 +94,7 @@ export const PRESET_STATIONS: Station[] = [
   {
     id: 'preset-somafm-groove',
     name: 'SomaFM: Groove Salad',
-    streamUrl: 'https://ice6.somafm.com/groovesalad-128-mp3',
+    streamUrl: 'https://ice6.somafm.com/groovesalad-128-aac',
     iconUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300',
     tags: 'Chillout, 电子慢摇, 氛围环境音',
     country: 'Global',

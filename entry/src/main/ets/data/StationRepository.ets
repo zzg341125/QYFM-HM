@@ -8,17 +8,24 @@ import {
   copyStation,
   createDefaultSettings,
   Station,
+  StreamLine,
   StationBackup,
   PortableSettings
 } from '../models/Station';
 import { PRESET_STATIONS } from './PresetStations';
 import { orderStationsByBackup } from '../utils/BackupModel';
 import { BluetoothBinding } from '../utils/BluetoothBindings';
+import { migrateLegacyStreamUrl } from '../utils/StreamUrlRepair';
 
 const PREFERENCES_NAME: string = 'qyfm_store';
 const STATIONS_KEY: string = 'stations';
 const SETTINGS_KEY: string = 'settings';
 const BACKUP_SCHEMA_VERSION: number = 2;
+
+interface MigratedStationList {
+  stations: Station[];
+  changed: boolean;
+}
 
 function normalizeBluetoothBindings(bindings: BluetoothBinding[] | undefined): BluetoothBinding[] {
   if (!Array.isArray(bindings)) {
@@ -74,7 +81,13 @@ export class StationRepository {
         seen.add(station.id);
         ordered.push(copyStation(station));
       });
-      return ordered.length > 0 ? ordered : PRESET_STATIONS.map((station: Station) => copyStation(station));
+      const migrated = this.migrateStations(ordered);
+      if (migrated.changed) {
+        await this.saveStations(migrated.stations);
+      }
+      return migrated.stations.length > 0
+        ? migrated.stations
+        : PRESET_STATIONS.map((station: Station) => copyStation(station));
     } catch (error) {
       const businessError = error as BusinessError;
       console.error(`读取电台列表失败: ${businessError.message}`);
@@ -84,8 +97,41 @@ export class StationRepository {
 
   async saveStations(stations: Station[]): Promise<void> {
     const store = this.requireStore();
-    await store.put(STATIONS_KEY, JSON.stringify(stations));
+    const migrated = this.migrateStations(stations);
+    await store.put(STATIONS_KEY, JSON.stringify(migrated.stations));
     await store.flush();
+  }
+
+  private migrateStations(stations: Station[]): MigratedStationList {
+    let changed = false;
+    const migrated = stations.map((station: Station): Station => {
+      const copy = copyStation(station);
+      const stablePrimary = migrateLegacyStreamUrl(copy.streamUrl);
+      if (stablePrimary !== copy.streamUrl) {
+        copy.streamUrl = stablePrimary;
+        changed = true;
+      }
+      if (Array.isArray(copy.streamLines)) {
+        copy.streamLines = copy.streamLines.map((line: StreamLine): StreamLine => {
+          const stableLineUrl = migrateLegacyStreamUrl(line.url);
+          if (stableLineUrl !== line.url) {
+            changed = true;
+          }
+          return {
+            id: line.id,
+            name: line.name,
+            url: stableLineUrl,
+            priority: line.priority,
+            isStable: line.isStable || stableLineUrl !== line.url
+          };
+        });
+      }
+      return copy;
+    });
+    return {
+      stations: migrated,
+      changed: changed
+    };
   }
 
   async loadSettings(): Promise<AppSettings> {
@@ -177,7 +223,7 @@ export class StationRepository {
     const backup: StationBackup = {
       schemaVersion: BACKUP_SCHEMA_VERSION,
       app: 'QYFM HarmonyOS',
-      appVersion: '1.0.52',
+      appVersion: '1.0.53',
       exportedAt: new Date().toISOString(),
       stationOrder: stationOrder,
       stations: stations.map((station: Station) => copyStation(station)),

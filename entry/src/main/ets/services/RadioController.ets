@@ -54,7 +54,7 @@ export interface RadioSnapshot {
 export type RadioStateListener = (snapshot: RadioSnapshot) => void;
 
 const SESSION_TAG: string = 'QYFM_NATIVE_SESSION';
-const LIVE_USER_AGENT: string = 'QYFM-HarmonyOS/1.0.52 (AVPlayer)';
+const LIVE_USER_AGENT: string = 'QYFM-HarmonyOS/1.0.53 (AVPlayer)';
 
 export class RadioController {
   private static instance: RadioController | undefined = undefined;
@@ -497,7 +497,7 @@ export class RadioController {
     });
     const originalUrl = station.streamUrl.trim();
     const aacUrl = toQingtingAacHlsUrl(originalUrl);
-    let streamUrl = migrateLegacyStreamUrl(originalUrl);
+    const streamUrl = migrateLegacyStreamUrl(originalUrl);
     let activeLineIndex = station.activeLineIndex ?? 0;
     if (aacUrl !== undefined) {
       lines = lines ?? [];
@@ -522,18 +522,7 @@ export class RadioController {
           isStable: false
         });
       });
-      if (!seenUrls.has(streamUrl)) {
-        lines.push({
-          id: 'qtfm-mp3-fallback',
-          name: 'MP3 兼容线路',
-          url: streamUrl,
-          priority: 99,
-          isStable: false
-        });
-        orderedLines.push(lines[lines.length - 1]);
-      }
       lines = orderedLines;
-      streamUrl = aacUrl;
       activeLineIndex = 0;
     }
     return {
