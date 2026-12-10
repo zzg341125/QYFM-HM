@@ -10,6 +10,12 @@ test('uses FFmpeg for Qingting transport and native for ordinary radio', () => {
   assert.equal(selectPrimaryDecoderEngine('http://lhttp.qingting.fm/live/4915/64k.mp3'), 'ffmpeg');
   assert.equal(selectPrimaryDecoderEngine('http://lhttp.qtfm.cn/live/4915/64k.mp3'), 'ffmpeg');
   assert.equal(
+    selectPrimaryDecoderEngine(
+      'http://ytlive.radio.cn/130/radios/10644/index_10644.m3u8?type=1&key=test'
+    ),
+    'ffmpeg'
+  );
+  assert.equal(
     selectPrimaryDecoderEngine('https://ls-hw.qtfm.cn/live/4915/64k.m3u8?format=aac'),
     'ffmpeg'
   );

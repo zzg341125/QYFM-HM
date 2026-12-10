@@ -94,6 +94,12 @@ test('routes verified Taiwan AAC HLS hosts through the low-latency FFmpeg reader
     ),
     true
   );
+  assert.equal(
+    shouldUseManagedHlsReader(
+      'http://ytlive.radio.cn/130/radios/10644/index_10644.m3u8?type=1&key=test'
+    ),
+    true
+  );
 });
 
 test('routes seven-second Ximalaya AAC HLS playlists through the managed reader', () => {
