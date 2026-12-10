@@ -106,6 +106,10 @@ export function shouldResolveRadioCnStation(name: string): boolean {
   return inferRadioCnProvinceCode(name) !== undefined;
 }
 
+export function shouldResolveCnrOfficialBeforePlay(url: string): boolean {
+  return /^https?:\/\/ngcdn00(?:3|4|6)\.cnr\.cn\/live\//i.test(url.trim());
+}
+
 function matchScore(target: string, candidate: string): number {
   if (target.length === 0 || candidate.length === 0) {
     return 0;

@@ -7,6 +7,7 @@ import {
   mergeOfficialStreamUrls,
   radioCnRequestTimeouts,
   shouldReuseRadioCnCatalog,
+  shouldResolveCnrOfficialBeforePlay,
   shouldResolveRadioCnStation
 } from '../entry/src/main/ets/utils/RadioCnMatch.ts';
 
@@ -37,6 +38,33 @@ test('requests official refresh only for recognized national and regional statio
   assert.equal(shouldResolveRadioCnStation('中央经典流行音乐'), true);
   assert.equal(shouldResolveRadioCnStation('滁州旅游交通广播'), true);
   assert.equal(shouldResolveRadioCnStation('新西兰994交通音乐台'), false);
+});
+
+test('skips known unavailable CNR primary hosts before playback', () => {
+  assert.equal(
+    shouldResolveCnrOfficialBeforePlay(
+      'https://ngcdn003.cnr.cn/live/yyzs/index.m3u8'
+    ),
+    true
+  );
+  assert.equal(
+    shouldResolveCnrOfficialBeforePlay(
+      'https://ngcdn004.cnr.cn/live/dszs/index.m3u8'
+    ),
+    true
+  );
+  assert.equal(
+    shouldResolveCnrOfficialBeforePlay(
+      'https://ngcdn006.cnr.cn/live/szzs/index.m3u8'
+    ),
+    true
+  );
+  assert.equal(
+    shouldResolveCnrOfficialBeforePlay(
+      'https://ngcdn001.cnr.cn/live/zgzs/index.m3u8'
+    ),
+    false
+  );
 });
 
 test('keeps the official stream first and the imported public URL as fallback', () => {

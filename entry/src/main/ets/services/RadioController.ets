@@ -10,6 +10,7 @@ import { BluetoothResumeCallbacks, BluetoothResumeManager } from './BluetoothRes
 import { FfmpegAudioPlayer, FfmpegPlayerState } from './FfmpegAudioPlayer';
 import { IcecastStreamRelay } from './IcecastStreamRelay';
 import { RadioCnResolver } from './RadioCnResolver';
+import { shouldResolveCnrOfficialBeforePlay } from '../utils/RadioCnMatch';
 import {
   audioInterruptAction,
   AudioInterruptAction,
@@ -54,7 +55,7 @@ export interface RadioSnapshot {
 export type RadioStateListener = (snapshot: RadioSnapshot) => void;
 
 const SESSION_TAG: string = 'QYFM_NATIVE_SESSION';
-const LIVE_USER_AGENT: string = 'QYFM-HarmonyOS/1.0.55 (AVPlayer)';
+const LIVE_USER_AGENT: string = 'QYFM-HarmonyOS/1.0.56 (AVPlayer)';
 
 export class RadioController {
   private static instance: RadioController | undefined = undefined;
@@ -267,17 +268,29 @@ export class RadioController {
     if (requestId !== this.playRequestId) {
       return;
     }
-    this.currentStation = migratedStation;
-    this.currentCandidates = buildPlaybackCandidates(migratedStation);
+    let stationToPlay = migratedStation;
+    if (shouldResolveCnrOfficialBeforePlay(stationToPlay.streamUrl)) {
+      console.info(`跳过失效 CNR 主地址，解析官方 HLS: ${stationToPlay.name}`);
+      const official = await this.resolveOfficialBeforePlay(stationToPlay);
+      if (requestId !== this.playRequestId) {
+        return;
+      }
+      if (official !== undefined) {
+        stationToPlay = official;
+        console.info(`已跳过失效 CNR 主地址: ${stationToPlay.name}`);
+      }
+    }
+    this.currentStation = stationToPlay;
+    this.currentCandidates = buildPlaybackCandidates(stationToPlay);
     if (this.currentCandidates.length === 0) {
       this.statusText = '该电台暂无有效音频直播流';
       this.notify();
       return;
     }
-    this.statusText = migratedStation.name;
+    this.statusText = stationToPlay.name;
     this.notify();
     this.prepareSessionInBackground();
-    this.prefetchOfficialStation(migratedStation, requestId);
+    this.prefetchOfficialStation(stationToPlay, requestId);
     this.backgroundTasks.start(context).catch((error: BusinessError) => {
       console.error(`启动播放长时任务失败，不影响前台播放: ${error.message ?? '未知错误'}`);
     });
@@ -1121,6 +1134,18 @@ export class RadioController {
       .catch((error: BusinessError) => {
         console.info(`官方线路后台刷新跳过: ${error.message ?? '未知错误'}`);
       });
+  }
+
+  private async resolveOfficialBeforePlay(station: Station): Promise<Station | undefined> {
+    const timeout = new Promise<undefined>((resolve: (value: undefined) => void): void => {
+      setTimeout((): void => {
+        resolve(undefined);
+      }, 1000);
+    });
+    return Promise.race([
+      this.radioCnResolver.resolve(station),
+      timeout
+    ]);
   }
 
   private handleAudioInterrupt(event: audio.InterruptEvent): void {
