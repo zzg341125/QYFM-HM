@@ -131,6 +131,13 @@ export function shouldPauseAfterAudioInterruption(
   return bluetoothWasConnected && !bluetoothConnectedNow;
 }
 
+export function shouldFinishInterruptionForCallState(
+  audioInterrupted: boolean,
+  callState: number
+): boolean {
+  return audioInterrupted && callState === 0;
+}
+
 export function shouldResumeAfterForeground(
   playerState: string,
   pausedByUser: boolean,

@@ -6,6 +6,7 @@ import {
   buildPlaybackCandidates,
   audioInterruptAction,
   shouldPauseAfterAudioInterruption,
+  shouldFinishInterruptionForCallState,
   sessionPlaybackMode,
   shouldAutoPlayOnBluetoothConnect,
   shouldStartBoundBluetoothPlayback,
@@ -82,6 +83,12 @@ test('resumes after a temporary audio interruption but not after a user pause', 
   assert.equal(audioInterruptAction('end', 'resume', false), 'resume');
   assert.equal(audioInterruptAction('end', 'resume', true), 'none');
   assert.equal(audioInterruptAction('begin', 'pause', true), 'none');
+});
+
+test('finishes an audio interruption when the phone call becomes idle', () => {
+  assert.equal(shouldFinishInterruptionForCallState(true, 0), true);
+  assert.equal(shouldFinishInterruptionForCallState(true, 1), false);
+  assert.equal(shouldFinishInterruptionForCallState(false, 0), false);
 });
 
 test('keeps playback paused after a call when Bluetooth was lost', () => {

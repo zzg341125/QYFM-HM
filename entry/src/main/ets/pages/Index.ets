@@ -1442,22 +1442,31 @@ struct Index {
           }
         })
 
-      Text(this.currentStation?.id === station.id && this.isPlaying ? '■' : '▶︎')
-        .width(44)
-        .height(44)
-        .textAlign(TextAlign.Center)
-        .fontSize(this.currentStation?.id === station.id ? 18 : 22)
-        .fontColor(this.currentStation?.id === station.id
-          ? this.primaryColor()
-          : this.palette.textPrimary)
-        .hitTestBehavior(HitTestMode.Block)
-        .onClick(() => {
-          if (this.currentStation?.id === station.id) {
-            this.togglePlayback();
-          } else {
-            this.playStation(station);
-          }
-        })
+      Stack() {
+        if (this.currentStation?.id === station.id && this.isPlaying) {
+          Image($r('app.media.ic_stop'))
+            .width(20)
+            .height(20)
+            .fillColor(this.primaryColor())
+        } else {
+          Image($r('app.media.ic_play'))
+            .width(22)
+            .height(22)
+            .fillColor(this.currentStation?.id === station.id
+              ? this.primaryColor()
+              : this.palette.textPrimary)
+        }
+      }
+      .width(44)
+      .height(44)
+      .hitTestBehavior(HitTestMode.Block)
+      .onClick(() => {
+        if (this.currentStation?.id === station.id) {
+          this.togglePlayback();
+        } else {
+          this.playStation(station);
+        }
+      })
 
     }
     .width('100%')
@@ -2113,7 +2122,7 @@ struct Index {
         ListItem() {
           this.SettingsActionRow('☁', '在线备份 (WebDAV)', 'ZIP 版本备份，可选择任意云端版本恢复。', 'webdav')
         }
-        ListItem() { this.SettingsActionRow('↻', '检查更新', '当前版本 1.0.51 · GitHub Releases', 'checkUpdate') }
+        ListItem() { this.SettingsActionRow('↻', '检查更新', '当前版本 1.0.52 · GitHub Releases', 'checkUpdate') }
         ListItem() {
           this.SettingsSwitchRow('⟳', '自动检查并下载更新', '启动后自动检查新版本，安装由系统确认。', 'autoUpdate')
         }

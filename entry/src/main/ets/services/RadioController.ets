@@ -3,6 +3,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { media } from '@kit.MediaKit';
 import { avSession } from '@kit.AVSessionKit';
 import { audio } from '@kit.AudioKit';
+import { call } from '@kit.TelephonyKit';
 import { AppSettings, createDefaultSettings, Station, StreamLine } from '../models/Station';
 import { BackgroundTaskService } from './BackgroundTaskService';
 import { BluetoothResumeCallbacks, BluetoothResumeManager } from './BluetoothResumeManager';
@@ -24,6 +25,7 @@ import {
   shouldResumeStoppedBluetooth,
   shouldResumeAfterForeground,
   shouldPauseAfterAudioInterruption,
+  shouldFinishInterruptionForCallState,
   shouldRecoverFromBufferStall
 } from '../utils/PlaybackRecovery';
 import { migrateLegacyStreamUrl, toQingtingAacHlsUrl } from '../utils/StreamUrlRepair';
@@ -52,7 +54,7 @@ export interface RadioSnapshot {
 export type RadioStateListener = (snapshot: RadioSnapshot) => void;
 
 const SESSION_TAG: string = 'QYFM_NATIVE_SESSION';
-const LIVE_USER_AGENT: string = 'QYFM-HarmonyOS/1.0.51 (AVPlayer)';
+const LIVE_USER_AGENT: string = 'QYFM-HarmonyOS/1.0.52 (AVPlayer)';
 
 export class RadioController {
   private static instance: RadioController | undefined = undefined;
@@ -89,6 +91,7 @@ export class RadioController {
   private watchdogTimer: number = -1;
   private bufferHintTimer: number = -1;
   private bufferStallTimer: number = -1;
+  private callStateTimer: number = -1;
   private retryCount: number = 0;
   private recoveryGate: PlaybackRecoveryGate = new PlaybackRecoveryGate();
   private candidatePosition: number = 0;
@@ -1161,6 +1164,7 @@ export class RadioController {
     }
     this.audioInterrupted = true;
     this.bluetoothConnectedAtAudioInterruptionStart = this.bluetooth.hasConnectedDevice();
+    this.startCallStateMonitor();
   }
 
   private finishAudioInterruption(): void {
@@ -1168,6 +1172,7 @@ export class RadioController {
       return;
     }
     console.info('音频中断结束，检查蓝牙状态后决定是否续播');
+    this.clearCallStateMonitor();
     this.audioInterrupted = false;
     const bluetoothConnectedNow = this.bluetooth.hasConnectedDevice();
     const keepPaused = shouldPauseAfterAudioInterruption(
@@ -1185,6 +1190,40 @@ export class RadioController {
     this.resume('音频中断结束，继续播放').catch((error: BusinessError) => {
       console.error(`音频中断后恢复失败: ${error.message}`);
     });
+  }
+
+  private startCallStateMonitor(): void {
+    this.clearCallStateMonitor();
+    try {
+      if (call.getCallStateSync() === call.CallState.CALL_STATE_IDLE) {
+        return;
+      }
+    } catch (error) {
+      const caught = error as BusinessError;
+      console.info(`读取通话状态失败: ${caught.message ?? '未知错误'}`);
+      return;
+    }
+    this.callStateTimer = setInterval(() => {
+      try {
+        if (shouldFinishInterruptionForCallState(
+          this.audioInterrupted,
+          call.getCallStateSync() === call.CallState.CALL_STATE_IDLE ? 0 : 1
+        )) {
+          this.finishAudioInterruption();
+        }
+      } catch (error) {
+        const caught = error as BusinessError;
+        console.info(`通话状态轮询结束: ${caught.message ?? '未知错误'}`);
+        this.clearCallStateMonitor();
+      }
+    }, 1000);
+  }
+
+  private clearCallStateMonitor(): void {
+    if (this.callStateTimer >= 0) {
+      clearInterval(this.callStateTimer);
+      this.callStateTimer = -1;
+    }
   }
 
   private async pauseForAudioInterruption(): Promise<void> {
