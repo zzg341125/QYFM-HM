@@ -22,21 +22,23 @@ test('reconnects the live FFmpeg stream instead of resuming stale pause buffers'
 });
 
 test('starts PCM output only after the configured live jitter waterline', () => {
-  assert.equal(pcmStartWatermark(true), 2304000);
-  assert.equal(pcmStartWatermark(false), 3072000);
-  assert.equal(pcmStartWatermark(true, true), 2304000);
-  assert.equal(pcmStartWatermark(false, true), 2304000);
-  assert.equal(shouldStartPcmRenderer(true, 2303999), false);
-  assert.equal(shouldStartPcmRenderer(true, 2304000), true);
-  assert.equal(shouldStartPcmRenderer(true, 2303999, true), false);
-  assert.equal(shouldStartPcmRenderer(true, 2304000, true), true);
-  assert.equal(shouldStartPcmRenderer(false, 3071999), false);
-  assert.equal(shouldStartPcmRenderer(false, 3072000), true);
+  assert.equal(pcmStartWatermark(true), 96000);
+  assert.equal(pcmStartWatermark(false), 768000);
+  assert.equal(pcmStartWatermark(true, true), 96000);
+  assert.equal(pcmStartWatermark(false, true), 1152000);
+  assert.equal(shouldStartPcmRenderer(true, 95999), false);
+  assert.equal(shouldStartPcmRenderer(true, 96000), true);
+  assert.equal(shouldStartPcmRenderer(true, 95999, true), false);
+  assert.equal(shouldStartPcmRenderer(true, 96000, true), true);
+  assert.equal(shouldStartPcmRenderer(false, 767999), false);
+  assert.equal(shouldStartPcmRenderer(false, 768000), true);
 });
 
 test('keeps a full seven-second HLS segment without discarding most of it', () => {
-  assert.equal(pcmQueueDurationSeconds(false), 12);
-  assert.equal(pcmQueueDurationSeconds(true), 12);
+  assert.equal(pcmQueueDurationSeconds(false), 15);
+  assert.equal(pcmQueueDurationSeconds(true), 15);
+  assert.equal(pcmQueueDurationSeconds(false, true), 30);
+  assert.equal(pcmQueueDurationSeconds(true, true), 30);
 });
 
 test('batches compressed live data before creating an async decode job', () => {

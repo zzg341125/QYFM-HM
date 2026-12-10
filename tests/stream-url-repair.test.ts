@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { migrateLegacyStreamUrl } from '../entry/src/main/ets/utils/StreamUrlRepair.ts';
+import {
+  migrateLegacyStreamUrl,
+  toQingtingAacHlsUrl
+} from '../entry/src/main/ets/utils/StreamUrlRepair.ts';
 
 test('migrates retired NZ 936 stream hosts without changing the channel path', () => {
   assert.equal(
@@ -24,14 +27,22 @@ test('keeps B3 on its continuous MP3 stream for Icecast cleanup', () => {
   );
 });
 
-test('uses the cleaner AAC HLS transport for Huiji Music Radio', () => {
+test('uses the cleaner AAC HLS transport for all Qingting MP3 stations', () => {
   assert.equal(
-    migrateLegacyStreamUrl('http://lhttp.qingting.fm/live/4804/64k.mp3'),
-    'https://live.xmcdn.com/live/966/64.m3u8'
+    toQingtingAacHlsUrl('http://lhttp.qingting.fm/live/4804/64k.mp3'),
+    'https://ls-hw.qtfm.cn/live/4804/64k.m3u8?format=aac'
   );
   assert.equal(
-    migrateLegacyStreamUrl('https://lhttp.qtfm.cn/live/4804/64k.mp3?app_id=web'),
-    'https://live.xmcdn.com/live/966/64.m3u8'
+    toQingtingAacHlsUrl('https://lhttp.qtfm.cn/live/4804/64k.mp3?app_id=web'),
+    'https://ls-hw.qtfm.cn/live/4804/64k.m3u8?format=aac'
+  );
+  assert.equal(
+    toQingtingAacHlsUrl('http://lhttp.qingting.fm/live/4915/64k.mp3'),
+    'https://ls-hw.qtfm.cn/live/4915/64k.m3u8?format=aac'
+  );
+  assert.equal(
+    toQingtingAacHlsUrl('https://example.com/live/128.mp3'),
+    undefined
   );
 });
 

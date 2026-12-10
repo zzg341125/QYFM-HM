@@ -32,7 +32,8 @@ export class FfmpegAudioPlayer {
   private renderer: audio.AudioRenderer | undefined = undefined;
   private decoderHandle: number = -1;
   private pcmQueue: AudioPcmQueue = new AudioPcmQueue(
-    ffmpeg.outputSampleRate() * ffmpeg.outputChannels() * 4 * pcmQueueDurationSeconds(false)
+    ffmpeg.outputSampleRate() * ffmpeg.outputChannels() * 4 *
+      pcmQueueDurationSeconds(false, false)
   );
   private pcmReader: AudioPcmQueueReader = new AudioPcmQueueReader(this.pcmQueue);
   private compressedQueue: AudioPcmQueue = new AudioPcmQueue(256 * 1024);
@@ -46,6 +47,7 @@ export class FfmpegAudioPlayer {
   private interrupted: boolean = false;
   private stopped: boolean = false;
   private fastStart: boolean = true;
+  private largeBuffer: boolean = false;
   private managedHls: boolean = false;
   private restartAfterInterruption: boolean = false;
   private pcmUnderrunEvents: number = 0;
@@ -105,7 +107,8 @@ export class FfmpegAudioPlayer {
   async start(
     context: common.UIAbilityContext,
     url: string,
-    fastStart: boolean = true
+    fastStart: boolean = true,
+    largeBuffer: boolean = false
   ): Promise<void> {
     this.context = context;
     this.releaseTask = undefined;
@@ -114,10 +117,11 @@ export class FfmpegAudioPlayer {
     this.stopped = false;
     this.paused = false;
     this.fastStart = fastStart;
+    this.largeBuffer = largeBuffer;
     this.sourceUrl = url;
     const managedHls = shouldUseManagedHlsReader(url);
     this.managedHls = managedHls;
-    const pcmQueueSeconds = pcmQueueDurationSeconds(managedHls);
+    const pcmQueueSeconds = pcmQueueDurationSeconds(managedHls, largeBuffer);
     this.pcmQueue = new AudioPcmQueue(
       ffmpeg.outputSampleRate() * ffmpeg.outputChannels() * 4 * pcmQueueSeconds
     );
@@ -178,7 +182,7 @@ export class FfmpegAudioPlayer {
       const context = this.context;
       if (context !== undefined && this.sourceUrl.length > 0) {
         await this.release();
-        await this.start(context, this.sourceUrl, this.fastStart);
+        await this.start(context, this.sourceUrl, this.fastStart, this.largeBuffer);
         return;
       }
     }
@@ -189,7 +193,7 @@ export class FfmpegAudioPlayer {
       }
       const context = this.context;
       if (context !== undefined && this.sourceUrl.length > 0) {
-        await this.start(context, this.sourceUrl, this.fastStart);
+        await this.start(context, this.sourceUrl, this.fastStart, this.largeBuffer);
       }
       return;
     }

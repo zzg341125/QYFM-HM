@@ -12,5 +12,7 @@ export function isSearchStationAdded<T extends SearchStationRef>(
   station: SearchStationRef
 ): boolean {
   return stations.some((saved: T) =>
-    saved.id === station.id || saved.streamUrl === station.streamUrl);
+    saved.id === station.id ||
+    (station.streamUrl.trim().length > 0 &&
+      saved.streamUrl.trim() === station.streamUrl.trim()));
 }

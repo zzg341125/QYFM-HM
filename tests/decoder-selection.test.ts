@@ -9,6 +9,10 @@ import {
 test('uses FFmpeg for Qingting transport and native for ordinary radio', () => {
   assert.equal(selectPrimaryDecoderEngine('http://lhttp.qingting.fm/live/4915/64k.mp3'), 'ffmpeg');
   assert.equal(selectPrimaryDecoderEngine('http://lhttp.qtfm.cn/live/4915/64k.mp3'), 'ffmpeg');
+  assert.equal(
+    selectPrimaryDecoderEngine('https://ls-hw.qtfm.cn/live/4915/64k.m3u8?format=aac'),
+    'ffmpeg'
+  );
   assert.equal(selectPrimaryDecoderEngine('http://radiolive.nz936.com:8443/fm994'), 'native');
   assert.equal(selectPrimaryDecoderEngine('http://stream.ginnet.cloud/live/fm/playlist.m3u8'), 'native');
 });

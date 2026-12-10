@@ -26,7 +26,7 @@ import {
   shouldPauseAfterAudioInterruption,
   shouldRecoverFromBufferStall
 } from '../utils/PlaybackRecovery';
-import { isLegacyHuijiStreamUrl, migrateLegacyStreamUrl } from '../utils/StreamUrlRepair';
+import { migrateLegacyStreamUrl, toQingtingAacHlsUrl } from '../utils/StreamUrlRepair';
 import { buildDecoderAttemptOrder, DecoderEngine } from '../utils/DecoderSelection';
 import { isHlsPlaylistUrl } from '../utils/HlsPlaylist';
 import { sleepTimerAfterStationSwitch } from '../utils/TimeSettings';
@@ -52,7 +52,7 @@ export interface RadioSnapshot {
 export type RadioStateListener = (snapshot: RadioSnapshot) => void;
 
 const SESSION_TAG: string = 'QYFM_NATIVE_SESSION';
-const LIVE_USER_AGENT: string = 'QYFM-HarmonyOS/1.0.50 (AVPlayer)';
+const LIVE_USER_AGENT: string = 'QYFM-HarmonyOS/1.0.51 (AVPlayer)';
 
 export class RadioController {
   private static instance: RadioController | undefined = undefined;
@@ -493,24 +493,52 @@ export class RadioController {
       };
     });
     const originalUrl = station.streamUrl.trim();
-    if (isLegacyHuijiStreamUrl(originalUrl)) {
+    const aacUrl = toQingtingAacHlsUrl(originalUrl);
+    let streamUrl = migrateLegacyStreamUrl(originalUrl);
+    let activeLineIndex = station.activeLineIndex ?? 0;
+    if (aacUrl !== undefined) {
       lines = lines ?? [];
-      if (!lines.some((line: StreamLine): boolean => line.url === originalUrl)) {
+      const orderedLines: StreamLine[] = [{
+        id: 'qtfm-aac-stable',
+        name: 'AAC 稳定线路',
+        url: aacUrl,
+        priority: 1,
+        isStable: true
+      }];
+      const seenUrls = new Set<string>([aacUrl]);
+      lines.forEach((line: StreamLine): void => {
+        if (seenUrls.has(line.url)) {
+          return;
+        }
+        seenUrls.add(line.url);
+        orderedLines.push({
+          id: line.id,
+          name: line.name,
+          url: line.url,
+          priority: orderedLines.length + 1,
+          isStable: false
+        });
+      });
+      if (!seenUrls.has(streamUrl)) {
         lines.push({
-          id: 'huiji-mp3-fallback',
+          id: 'qtfm-mp3-fallback',
           name: 'MP3 兼容线路',
-          url: originalUrl,
+          url: streamUrl,
           priority: 99,
           isStable: false
         });
+        orderedLines.push(lines[lines.length - 1]);
       }
+      lines = orderedLines;
+      streamUrl = aacUrl;
+      activeLineIndex = 0;
     }
     return {
       id: station.id,
       name: station.name,
-      streamUrl: migrateLegacyStreamUrl(originalUrl),
+      streamUrl: streamUrl,
       streamLines: lines,
-      activeLineIndex: station.activeLineIndex ?? 0,
+      activeLineIndex: activeLineIndex,
       iconUrl: station.iconUrl,
       tags: station.tags,
       country: station.country,
@@ -592,7 +620,7 @@ export class RadioController {
     });
     this.ffmpegPlayer = ffmpegPlayer;
     try {
-      await ffmpegPlayer.start(context, url, this.settings.fastStart);
+      await ffmpegPlayer.start(context, url, this.settings.fastStart, this.settings.largeBuffer);
       if (requestId !== this.playRequestId || this.ffmpegPlayer !== ffmpegPlayer) {
         await ffmpegPlayer.release();
         throw new Error('播放请求已取消');
@@ -642,7 +670,7 @@ export class RadioController {
           this.scheduleBufferHint();
           this.scheduleBufferStallRecovery(player);
         }
-        this.startWatchdog(player);
+        this.startWatchdog(player, this.isPlaying);
       } else if (infoType === media.BufferingInfoType.BUFFERING_END) {
         console.info(`直播缓冲结束: ${Date.now() - this.playbackRequestedAt}ms`);
         this.buffering = false;
@@ -804,7 +832,7 @@ export class RadioController {
     console.info(`FFmpeg 播放器状态 ${state}: ${Date.now() - this.playbackRequestedAt}ms`);
     if (state === 'buffering') {
       this.buffering = true;
-      this.startFfmpegWatchdog(player);
+      this.startFfmpegWatchdog(player, this.isPlaying);
       return;
     }
     if (state === 'playing') {
@@ -964,7 +992,7 @@ export class RadioController {
     }
   }
 
-  private startWatchdog(player: media.AVPlayer): void {
+  private startWatchdog(player: media.AVPlayer, steady: boolean = false): void {
     this.clearWatchdog();
     if (this.pausedByUser || this.audioInterrupted || this.waitingForBluetooth) {
       return;
@@ -975,10 +1003,10 @@ export class RadioController {
         !this.waitingForBluetooth && (this.buffering || !this.isPlaying)) {
         this.handlePlaybackFailure('直播连接或缓冲超时', player);
       }
-    }, this.tuning.watchdogTimeoutMs);
+    }, steady ? this.tuning.steadyWatchdogTimeoutMs : this.tuning.initialWatchdogTimeoutMs);
   }
 
-  private startFfmpegWatchdog(player: FfmpegAudioPlayer): void {
+  private startFfmpegWatchdog(player: FfmpegAudioPlayer, steady: boolean = false): void {
     this.clearWatchdog();
     if (this.pausedByUser || this.audioInterrupted || this.waitingForBluetooth) {
       return;
@@ -989,7 +1017,7 @@ export class RadioController {
         !this.waitingForBluetooth && (this.buffering || !this.isPlaying)) {
         this.handlePlaybackFailure('独立 FFmpeg 直播连接或缓冲超时');
       }
-    }, this.tuning.watchdogTimeoutMs);
+    }, steady ? this.tuning.steadyWatchdogTimeoutMs : this.tuning.initialWatchdogTimeoutMs);
   }
 
   private clearWatchdog(): void {
@@ -1021,16 +1049,17 @@ export class RadioController {
 
   private scheduleBufferStallRecovery(player: media.AVPlayer): void {
     this.clearBufferStallRecovery();
+    const timeout = this.tuning.steadyWatchdogTimeoutMs;
     this.bufferStallTimer = setTimeout(() => {
       this.bufferStallTimer = -1;
       const liveHls = this.currentStation !== undefined &&
         isHlsPlaylistUrl(this.currentStation.streamUrl) &&
         FfmpegAudioPlayer.supports(this.currentStation.streamUrl);
       if (this.player === player &&
-        shouldRecoverFromBufferStall(this.isPlaying, this.buffering, liveHls, 1500)) {
+        shouldRecoverFromBufferStall(this.isPlaying, this.buffering, liveHls, timeout)) {
         this.handlePlaybackFailure('直播连续缓冲超过安全阈值', player);
       }
-    }, 1500);
+    }, timeout);
   }
 
   private clearBufferStallRecovery(): void {

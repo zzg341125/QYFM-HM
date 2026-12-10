@@ -114,6 +114,13 @@ test('routes seven-second Ximalaya AAC HLS playlists through the managed reader'
   );
 });
 
+test('routes Qingting AAC mirror playlists through the managed reader', () => {
+  assert.equal(
+    shouldUseManagedHlsReader('https://ls-hw.qtfm.cn/live/4915/64k.m3u8?format=aac'),
+    true
+  );
+});
+
 test('removes the per-segment ID3 header before AAC decoding', () => {
   const segment = new Uint8Array(20);
   segment.set([0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05], 0);

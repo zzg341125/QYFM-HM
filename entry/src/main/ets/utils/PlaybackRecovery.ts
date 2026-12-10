@@ -2,7 +2,8 @@ export interface LivePlaybackTuning {
   preferredBufferDuration: number;
   preferredBufferDurationForPlaying: number;
   thresholdForAutoQuickPlay: number;
-  watchdogTimeoutMs: number;
+  initialWatchdogTimeoutMs: number;
+  steadyWatchdogTimeoutMs: number;
   maxAutoRetries: number;
   refreshRetryDelayMs: number;
 }
@@ -65,12 +66,13 @@ export function buildLivePlaybackTuning(
   fastStart: boolean,
   liveHls: boolean = false
 ): LivePlaybackTuning {
-  const startWaterline = liveHls ? 1.5 : (fastStart ? 0.5 : 1);
+  const startWaterline = fastStart ? 0.25 : (liveHls ? 2 : 1.5);
   return {
-    preferredBufferDuration: 30,
+    preferredBufferDuration: 20,
     preferredBufferDurationForPlaying: startWaterline,
     thresholdForAutoQuickPlay: startWaterline + 2,
-    watchdogTimeoutMs: 15000,
+    initialWatchdogTimeoutMs: 6500,
+    steadyWatchdogTimeoutMs: 45000,
     maxAutoRetries: 2,
     refreshRetryDelayMs: 600
   };

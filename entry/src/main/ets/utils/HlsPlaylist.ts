@@ -43,6 +43,7 @@ export function isHlsPlaylistUrl(url: string): boolean {
 export function shouldUseManagedHlsReader(url: string): boolean {
   const trimmed = url.trim();
   return /^https?:\/\/wowza1\.ner\.gov\.tw\/TPFM\/\d+\//i.test(trimmed) ||
+    /^https?:\/\/ls-hw(?:-ot)?\.qtfm\.cn\//i.test(trimmed) ||
     /^https?:\/\/live\.(?:xmcdn|ximalaya)\.com(?::\d+)?\//i.test(trimmed) ||
     /^https?:\/\/stream\.ginnet\.cloud\//i.test(trimmed) ||
     /^https?:\/\/flv\.ccdntech\.com\//i.test(trimmed) ||

@@ -18,7 +18,7 @@ export function shouldDecodeBatchedInput(queuedBytes: number): boolean {
 
 
 export function pcmStartWatermark(fastStart: boolean, managedHls: boolean = false): number {
-  const seconds = managedHls ? 6 : (fastStart ? 6 : 8);
+  const seconds = fastStart ? 0.25 : (managedHls ? 3 : 2);
   return Math.round(
     OUTPUT_SAMPLE_RATE * OUTPUT_CHANNELS * OUTPUT_BYTES_PER_SAMPLE * seconds
   );
@@ -32,6 +32,9 @@ export function shouldStartPcmRenderer(
   return queuedBytes >= pcmStartWatermark(fastStart, managedHls);
 }
 
-export function pcmQueueDurationSeconds(managedHls: boolean): number {
-  return 12;
+export function pcmQueueDurationSeconds(
+  managedHls: boolean,
+  largeBuffer: boolean = false
+): number {
+  return largeBuffer ? 30 : 15;
 }
