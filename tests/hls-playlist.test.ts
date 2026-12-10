@@ -7,6 +7,7 @@ import {
   hasUsableHlsSegments,
   isHlsPlaylistUrl,
   parseHlsMediaPlaylist,
+  preferQingtingHlsEdge,
   parseHlsVariantUrl,
   resolveHlsUrl,
   shouldUseManagedHlsReader,
@@ -119,6 +120,27 @@ test('routes Qingting AAC mirror playlists through the managed reader', () => {
     shouldUseManagedHlsReader('https://ls-hw.qtfm.cn/live/4915/64k.m3u8?format=aac'),
     true
   );
+});
+
+test('uses the faster Qingting edge for AAC segment downloads', () => {
+  assert.equal(
+    preferQingtingHlsEdge(
+      'https://ls-hw-ot.qtfm.cn/live/1502/64k/20261210/21/3601-936-1110624.aac'
+    ),
+    'https://ls-hw.qtfm.cn/live/1502/64k/20261210/21/3601-936-1110624.aac'
+  );
+  const playlist = parseHlsMediaPlaylist(
+    [
+      '#EXTM3U',
+      '#EXT-X-TARGETDURATION:8',
+      '#EXTINF:7.01,',
+      '//ls-hw-ot.qtfm.cn/live/1502/64k/segment.aac'
+    ].join('\n'),
+    'https://ls-hw.qtfm.cn/live/1502/64k.m3u8?format=aac'
+  );
+  assert.deepEqual(playlist.segments, [
+    'https://ls-hw.qtfm.cn/live/1502/64k/segment.aac'
+  ]);
 });
 
 test('removes the per-segment ID3 header before AAC decoding', () => {

@@ -96,6 +96,13 @@ export function resolveHlsUrl(baseUrl: string, reference: string): string {
   return `${origin}${normalizePath(`${directory.substring(origin.length)}${pathPart}`)}${suffix}`;
 }
 
+export function preferQingtingHlsEdge(url: string): string {
+  return url.replace(
+    /^(https?:\/\/)ls-hw-ot\.qtfm\.cn\//i,
+    '$1ls-hw.qtfm.cn/'
+  );
+}
+
 function playlistLines(text: string): string[] {
   return text.split(/\r?\n/).map((line: string): string => line.trim());
 }
@@ -111,7 +118,7 @@ export function parseHlsVariantUrl(text: string, baseUrl: string): string | unde
       if (line.length === 0 || line.startsWith('#')) {
         continue;
       }
-      return resolveHlsUrl(baseUrl, line);
+      return preferQingtingHlsEdge(resolveHlsUrl(baseUrl, line));
     }
   }
   return undefined;
@@ -132,7 +139,7 @@ export function parseHlsMediaPlaylist(text: string, baseUrl: string): HlsMediaPl
     if (line.length === 0 || line.startsWith('#')) {
       return;
     }
-    const resolved = resolveHlsUrl(baseUrl, line);
+    const resolved = preferQingtingHlsEdge(resolveHlsUrl(baseUrl, line));
     if (!segments.includes(resolved)) {
       segments.push(resolved);
     }

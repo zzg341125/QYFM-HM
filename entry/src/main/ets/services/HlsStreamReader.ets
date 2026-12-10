@@ -12,7 +12,7 @@ import {
 } from '../utils/HlsPlaylist';
 import { AudioChunkSink } from './IcecastStreamRelay';
 
-const USER_AGENT: string = 'QYFM-HarmonyOS/1.0.53 (FFmpeg HLS)';
+const USER_AGENT: string = 'QYFM-HarmonyOS/1.0.54 (FFmpeg HLS)';
 
 class HlsRequestHeaders {
   'User-Agent': string = USER_AGENT;
@@ -113,12 +113,13 @@ export class HlsStreamReader {
         const pending = playlist.segments.filter(
           (segment: string): boolean => !this.seenSegments.has(segment)
         );
-        playlist.segments.forEach((segment: string): void => {
-          this.seenSegments.add(segment);
-        });
-        const selected = pending.length > 3 ? pending.slice(pending.length - 2) : pending;
+        const selected = pending.length > 3 ? pending.slice(pending.length - 3) : pending;
         if (selected.length > 0) {
-          await this.appendSegments(selected, sink, mediaUrl);
+          const delivered = await this.appendSegments(selected, sink, mediaUrl);
+          delivered.forEach((segment: string): void => {
+            this.seenSegments.add(segment);
+          });
+          console.info(`HLS 新分片已交付: ${delivered.length}片`);
         }
         if (this.seenSegments.size > 256) {
           this.seenSegments.clear();
@@ -143,7 +144,7 @@ export class HlsStreamReader {
     segmentUrls: string[],
     sink: AudioChunkSink,
     mediaUrl: string
-  ): Promise<void> {
+  ): Promise<string[]> {
     const referer = hlsRequestReferer('segment', mediaUrl, mediaUrl);
     const chunks: Array<ArrayBuffer | undefined> = await Promise.all(
       segmentUrls.map((segmentUrl: string): Promise<ArrayBuffer | undefined> => {
@@ -156,13 +157,15 @@ export class HlsStreamReader {
       })
     );
     if (this.stopped) {
-      return;
+      return [];
     }
     if (!hasUsableHlsSegments(chunks)) {
       throw new Error('本轮 HLS 分片已全部过期');
     }
     let delivered = 0;
-    for (const data of chunks) {
+    const deliveredSegments: string[] = [];
+    for (let index = 0; index < chunks.length; index++) {
+      const data = chunks[index];
       if (data === undefined || data.byteLength <= 0) {
         continue;
       }
@@ -175,10 +178,12 @@ export class HlsStreamReader {
       this.codec = codec;
       sink(audio);
       delivered++;
+      deliveredSegments.push(segmentUrls[index]);
     }
     if (delivered === 0) {
       throw new Error('本轮 HLS 分片编码不受支持');
     }
+    return deliveredSegments;
   }
 
   private async fetchText(url: string, referer: string): Promise<string> {
