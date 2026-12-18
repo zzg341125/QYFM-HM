@@ -21,6 +21,7 @@ import {
   LivePlaybackTuning,
   sessionPlaybackMode,
   shouldAutoPlayOnBluetoothConnect,
+  shouldDeferBluetoothAutoPlayForCall,
   shouldStartBoundBluetoothPlayback,
   shouldStopForBluetoothDisconnect,
   shouldResumeStoppedBluetooth,
@@ -55,7 +56,7 @@ export interface RadioSnapshot {
 export type RadioStateListener = (snapshot: RadioSnapshot) => void;
 
 const SESSION_TAG: string = 'QYFM_NATIVE_SESSION';
-const LIVE_USER_AGENT: string = 'QYFM-HarmonyOS/1.0.56 (AVPlayer)';
+const LIVE_USER_AGENT: string = 'QYFM-HarmonyOS/1.0.57 (AVPlayer)';
 
 export class RadioController {
   private static instance: RadioController | undefined = undefined;
@@ -102,6 +103,8 @@ export class RadioController {
   private audioInterrupted: boolean = false;
   private bluetoothLostDuringAudioInterruption: boolean = false;
   private bluetoothConnectedAtAudioInterruptionStart: boolean = false;
+  private deferredBluetoothDeviceId: string = '';
+  private deferredBluetoothStation: Station | undefined = undefined;
   private stoppedForBluetoothDeviceId: string = '';
   private stoppedForBluetoothAt: number = 0;
   private pendingBluetoothBinding: BluetoothBinding | undefined = undefined;
@@ -214,11 +217,14 @@ export class RadioController {
   }
 
   async playStation(station: Station): Promise<void> {
-    if (this.audioInterrupted) {
-      this.statusText = '通话中，挂断后自动恢复播放';
+    if (this.audioInterrupted || this.isPhoneCallActive()) {
+      this.statusText = this.audioInterrupted
+        ? '通话中，挂断后自动恢复播放'
+        : '通话中，暂不播放';
       this.notify();
       return;
     }
+    this.clearDeferredBluetoothAutoPlay();
     this.playbackRequestedAt = Date.now();
     this.decoderAttemptsTried.clear();
     console.info(`起播计时开始: ${station.name}`);
@@ -350,6 +356,7 @@ export class RadioController {
       this.audioInterrupted = false;
       this.bluetoothLostDuringAudioInterruption = false;
       this.bluetoothConnectedAtAudioInterruptionStart = false;
+      this.clearDeferredBluetoothAutoPlay();
       this.bluetooth.cancelPending();
       this.bluetooth.setPlaybackActive(false);
     }
@@ -373,6 +380,8 @@ export class RadioController {
     this.audioInterrupted = false;
     this.bluetoothLostDuringAudioInterruption = false;
     this.bluetoothConnectedAtAudioInterruptionStart = false;
+    this.clearDeferredBluetoothAutoPlay();
+    this.clearCallStateMonitor();
     this.stoppedForBluetoothDeviceId = '';
     this.stoppedForBluetoothAt = 0;
     this.clearRecoveryTimers();
@@ -1185,6 +1194,10 @@ export class RadioController {
     if (!this.audioInterrupted) {
       return;
     }
+    if (this.isPhoneCallActive()) {
+      this.startCallStateMonitor();
+      return;
+    }
     console.info('音频中断结束，检查蓝牙状态后决定是否续播');
     this.clearCallStateMonitor();
     this.audioInterrupted = false;
@@ -1192,13 +1205,17 @@ export class RadioController {
     const keepPaused = shouldPauseAfterAudioInterruption(
       this.bluetoothConnectedAtAudioInterruptionStart,
       bluetoothConnectedNow
-    );
+    ) || this.bluetoothLostDuringAudioInterruption;
     this.bluetoothConnectedAtAudioInterruptionStart = false;
     this.bluetoothLostDuringAudioInterruption = false;
     if (keepPaused) {
+      this.clearDeferredBluetoothAutoPlay();
       this.pause('通话结束，蓝牙已断开，保持暂停', true).catch((error: BusinessError) => {
         console.error(`应用通话结束暂停状态失败: ${error.message}`);
       });
+      return;
+    }
+    if (this.startDeferredBluetoothAutoPlay()) {
       return;
     }
     this.resume('音频中断结束，继续播放').catch((error: BusinessError) => {
@@ -1221,9 +1238,10 @@ export class RadioController {
       try {
         if (shouldFinishInterruptionForCallState(
           this.audioInterrupted,
-          call.getCallStateSync() === call.CallState.CALL_STATE_IDLE ? 0 : 1
+          call.getCallStateSync() === call.CallState.CALL_STATE_IDLE ? 0 : 1,
+          this.hasDeferredBluetoothAutoPlay()
         )) {
-          this.finishAudioInterruption();
+          this.finishCallStateWait();
         }
       } catch (error) {
         const caught = error as BusinessError;
@@ -1231,6 +1249,63 @@ export class RadioController {
         this.clearCallStateMonitor();
       }
     }, 1000);
+  }
+
+  private finishCallStateWait(): void {
+    if (this.audioInterrupted) {
+      this.finishAudioInterruption();
+      return;
+    }
+    this.clearCallStateMonitor();
+    this.startDeferredBluetoothAutoPlay();
+  }
+
+  private isPhoneCallActive(): boolean {
+    try {
+      return call.getCallStateSync() !== call.CallState.CALL_STATE_IDLE;
+    } catch (error) {
+      return this.audioInterrupted;
+    }
+  }
+
+  private hasDeferredBluetoothAutoPlay(): boolean {
+    return this.deferredBluetoothStation !== undefined &&
+      this.deferredBluetoothDeviceId.length > 0;
+  }
+
+  private clearDeferredBluetoothAutoPlay(): void {
+    this.deferredBluetoothDeviceId = '';
+    this.deferredBluetoothStation = undefined;
+  }
+
+  private startDeferredBluetoothAutoPlay(): boolean {
+    if (this.isPhoneCallActive()) {
+      return false;
+    }
+    const station = this.deferredBluetoothStation;
+    const deviceId = this.deferredBluetoothDeviceId;
+    this.clearDeferredBluetoothAutoPlay();
+    this.clearCallStateMonitor();
+    if (station === undefined || deviceId.length === 0 || !this.bluetooth.hasConnectedDevice()) {
+      return false;
+    }
+    const binding = findBluetoothBinding(this.settings.bluetoothBindings, deviceId);
+    if (binding === undefined || !shouldStartBoundBluetoothPlayback(
+      this.settings.autoPlayOnBluetoothConnect,
+      binding.autoPlay,
+      this.isPlaying,
+      this.buffering,
+      true
+    )) {
+      return false;
+    }
+    this.statusText = `通话结束，蓝牙设备 ${binding.deviceName} 自动开始播放`;
+    this.notify();
+    this.playStation(station).catch((error: BusinessError) => {
+      this.statusText = `蓝牙自动播放失败：${error.message ?? '未知错误'}`;
+      this.notify();
+    });
+    return true;
   }
 
   private clearCallStateMonitor(): void {
@@ -1323,12 +1398,27 @@ export class RadioController {
   }
 
   private async handleBluetoothLost(deviceId: string): Promise<void> {
+    const canceledDeferredAutoPlay = this.deferredBluetoothDeviceId === deviceId;
+    if (canceledDeferredAutoPlay) {
+      this.clearDeferredBluetoothAutoPlay();
+    }
     if (this.currentStation === undefined) {
+      if (canceledDeferredAutoPlay) {
+        this.clearCallStateMonitor();
+        this.statusText = '通话中蓝牙已断开，挂断后不自动播放';
+        this.notify();
+      }
       return;
     }
     if (this.audioInterrupted) {
       this.bluetoothLostDuringAudioInterruption = true;
       this.statusText = '通话中蓝牙已断开，挂断后保持暂停';
+      this.notify();
+      return;
+    }
+    if (canceledDeferredAutoPlay) {
+      this.clearCallStateMonitor();
+      this.statusText = '通话中蓝牙已断开，挂断后不自动播放';
       this.notify();
       return;
     }
@@ -1384,6 +1474,24 @@ export class RadioController {
     this.notify();
     const activeBinding = findBluetoothBinding(this.settings.bluetoothBindings, normalizedId);
     const boundStation = this.currentStation ?? this.defaultStation;
+    if (activeBinding !== undefined && boundStation !== undefined &&
+      shouldDeferBluetoothAutoPlayForCall(
+        this.settings.autoPlayOnBluetoothConnect,
+        activeBinding.autoPlay,
+        true,
+        this.isPhoneCallActive()
+      )) {
+      this.deferredBluetoothDeviceId = normalizedId;
+      this.deferredBluetoothStation = boundStation;
+      this.startCallStateMonitor();
+      if (!this.isPhoneCallActive()) {
+        this.finishCallStateWait();
+        return;
+      }
+      this.statusText = `通话中，挂断后通过 ${activeBinding.deviceName} 自动播放`;
+      this.notify();
+      return;
+    }
     if (activeBinding !== undefined && shouldStartBoundBluetoothPlayback(
       this.settings.autoPlayOnBluetoothConnect,
       activeBinding.autoPlay,

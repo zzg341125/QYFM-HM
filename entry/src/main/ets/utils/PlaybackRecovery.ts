@@ -133,9 +133,10 @@ export function shouldPauseAfterAudioInterruption(
 
 export function shouldFinishInterruptionForCallState(
   audioInterrupted: boolean,
-  callState: number
+  callState: number,
+  hasDeferredBluetoothAutoPlay: boolean = false
 ): boolean {
-  return audioInterrupted && callState === 0;
+  return callState === 0 && (audioInterrupted || hasDeferredBluetoothAutoPlay);
 }
 
 export function shouldResumeAfterForeground(
@@ -177,6 +178,15 @@ export function shouldStartBoundBluetoothPlayback(
   hasStation: boolean
 ): boolean {
   return masterEnabled && deviceAutoPlay && !isPlaying && !buffering && hasStation;
+}
+
+export function shouldDeferBluetoothAutoPlayForCall(
+  masterEnabled: boolean,
+  deviceAutoPlay: boolean,
+  hasStation: boolean,
+  inCall: boolean
+): boolean {
+  return masterEnabled && deviceAutoPlay && hasStation && inCall;
 }
 
 export function shouldStopForBluetoothDisconnect(

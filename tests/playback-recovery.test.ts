@@ -9,6 +9,7 @@ import {
   shouldFinishInterruptionForCallState,
   sessionPlaybackMode,
   shouldAutoPlayOnBluetoothConnect,
+  shouldDeferBluetoothAutoPlayForCall,
   shouldStartBoundBluetoothPlayback,
   shouldStopForBluetoothDisconnect,
   shouldResumeStoppedBluetooth,
@@ -89,6 +90,8 @@ test('finishes an audio interruption when the phone call becomes idle', () => {
   assert.equal(shouldFinishInterruptionForCallState(true, 0), true);
   assert.equal(shouldFinishInterruptionForCallState(true, 1), false);
   assert.equal(shouldFinishInterruptionForCallState(false, 0), false);
+  assert.equal(shouldFinishInterruptionForCallState(false, 0, true), true);
+  assert.equal(shouldFinishInterruptionForCallState(false, 1, true), false);
 });
 
 test('keeps playback paused after a call when Bluetooth was lost', () => {
@@ -129,6 +132,14 @@ test('starts playback for an enabled Bluetooth binding only when the master swit
   assert.equal(shouldStartBoundBluetoothPlayback(true, true, true, false, true), false);
   assert.equal(shouldStartBoundBluetoothPlayback(true, true, false, true, true), false);
   assert.equal(shouldStartBoundBluetoothPlayback(true, true, false, false, false), false);
+});
+
+test('defers bound Bluetooth auto-play until an active phone call ends', () => {
+  assert.equal(shouldDeferBluetoothAutoPlayForCall(true, true, true, true), true);
+  assert.equal(shouldDeferBluetoothAutoPlayForCall(false, true, true, true), false);
+  assert.equal(shouldDeferBluetoothAutoPlayForCall(true, false, true, true), false);
+  assert.equal(shouldDeferBluetoothAutoPlayForCall(true, true, false, true), false);
+  assert.equal(shouldDeferBluetoothAutoPlayForCall(true, true, true, false), false);
 });
 
 test('allows only one playback recovery transition at a time', async () => {

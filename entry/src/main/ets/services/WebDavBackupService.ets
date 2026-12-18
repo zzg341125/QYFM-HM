@@ -17,7 +17,7 @@ import {
   WebDavBackupEntry,
 } from '../utils/BackupModel';
 
-const USER_AGENT: string = 'QYFM-HarmonyOS/1.0.56';
+const USER_AGENT: string = 'QYFM-HarmonyOS/1.0.57';
 
 export interface WebDavConfig {
   baseUrl: string;
